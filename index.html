@@ -5,57 +5,206 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مولّد الفيديو بالذكاء الاصطناعي</title>
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-512.png" />
+  <meta name="theme-color" content="#0ea5e9" />
   <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
-      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
-      background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: radial-gradient(circle at top, #1d2b4f, #090d16 70%);
+      color: #f8fafc;
     }
     .card {
-      width: 100%; max-width: 480px; padding: 20px; border-radius: 20px;
-      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15);
+      width: 100%;
+      max-width: 500px;
+      padding: 22px;
+      border-radius: 22px;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
-    h1 { font-size: 1.2rem; margin: 0 0 12px; text-align: center; }
-    textarea, button {
-      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(15, 23, 42, 0.6); color: #fff; margin-bottom: 10px; font-size: 0.95rem;
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
     }
-    button { background: #0ea5e9; border: none; font-weight: bold; cursor: pointer; }
-    .status { text-align: center; font-size: 0.9rem; color: #cbd5e1; }
-    video { width: 100%; border-radius: 12px; margin-top: 10px; display: none; }
+    .header img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid rgba(168, 85, 247, 0.5);
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+    }
+    .subtitle {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    input, textarea, button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(2, 6, 23, 0.75);
+      color: #f8fafc;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+    }
+    textarea { resize: vertical; min-height: 104px; }
+    button {
+      background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .status {
+      text-align: center;
+      font-size: 0.88rem;
+      color: #bae6fd;
+      min-height: 22px;
+      margin: 4px 0 10px;
+    }
+    video {
+      width: 100%;
+      border-radius: 14px;
+      display: none;
+      background: #000;
+    }
+    a.download {
+      display: none;
+      text-align: center;
+      margin-top: 10px;
+      padding: 11px;
+      border-radius: 12px;
+      background: #16a34a;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>🎬 مولّد الفيديو الخاص بي</h1>
-    <textarea id="prompt" rows="4" placeholder="اكتب وصف الفيديو هنا..."></textarea>
-    <button onclick="generateVideo()">إنشاء الفيديو</button>
-    <div id="status" class="status">جاهز — اربط رابط الـ Worker أولًا</div>
+  <main class="card">
+    <div class="header">
+      <img src="./icon-512.png" alt="أيقونة التطبيق" />
+      <div>
+        <h1>مولّد الفيديو بالذكاء الاصطناعي</h1>
+        <div class="subtitle">واجهة PWA متصلة بوسيط API</div>
+      </div>
+    </div>
+
+    <label for="workerUrl">رابط Cloudflare Worker (يُحفظ تلقائيًا)</label>
+    <input id="workerUrl" type="url" placeholder="https://your-worker.workers.dev" />
+
+    <label for="prompt">وصف المشهد (Prompt)</label>
+    <textarea id="prompt" placeholder="مثال: لقطة سينمائية بطيئة لقهوة ساخنة على طاولة خشبية عند الغروب مع إضاءة دافئة"></textarea>
+
+    <button id="generateBtn" type="button" onclick="generateVideo()">إنشاء الفيديو</button>
+    <div id="status" class="status">جاهز — أدخل رابط الـ Worker ثم اكتب الوصف</div>
+
     <video id="resultVideo" controls playsinline></video>
-  </div>
+    <a id="downloadLink" class="download" download="ai-video.mp4">تحميل الفيديو</a>
+  </main>
+
   <script>
-    const API_ENDPOINT = "https://your-worker-url.workers.dev";
+    const STORAGE_KEY = "ai_video_worker_url";
+    const workerInput = document.getElementById("workerUrl");
+    const promptInput = document.getElementById("prompt");
+    const statusEl = document.getElementById("status");
+    const btnEl = document.getElementById("generateBtn");
+    const videoEl = document.getElementById("resultVideo");
+    const downloadEl = document.getElementById("downloadLink");
+
+    workerInput.value = localStorage.getItem(STORAGE_KEY) || "";
+    workerInput.addEventListener("change", () => {
+      localStorage.setItem(STORAGE_KEY, workerInput.value.trim());
+    });
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function pollJob(baseUrl, jobId) {
+      for (let i = 0; i < 40; i++) {
+        await sleep(3000);
+        const res = await fetch(`${baseUrl.replace(/\/$/, "")}/status?job_id=${encodeURIComponent(jobId)}`);
+        const data = await res.json();
+        const url = data.video_url || data.url || data.output_url;
+        if (url) return url;
+        if (data.status === "failed" || data.error) {
+          throw new Error(data.error || "فشل توليد الفيديو.");
+        }
+        statusEl.textContent = `جارٍ المعالجة... (${(i + 1) * 3} ثانية)`;
+      }
+      throw new Error("انتهت مهلة الانتظار قبل اكتمال الفيديو.");
+    }
+
     async function generateVideo() {
-      const prompt = document.getElementById("prompt").value.trim();
-      const status = document.getElementById("status");
-      const video = document.getElementById("resultVideo");
-      if (!prompt) return (status.textContent = "اكتب وصف الفيديو أولًا.");
-      status.textContent = "جارٍ الإرسال...";
+      const endpoint = workerInput.value.trim();
+      const prompt = promptInput.value.trim();
+
+      if (!endpoint) {
+        statusEl.textContent = "أدخل رابط Cloudflare Worker أولًا.";
+        return;
+      }
+      if (!prompt) {
+        statusEl.textContent = "اكتب وصف الفيديو أولًا.";
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY, endpoint);
+      btnEl.disabled = true;
+      videoEl.style.display = "none";
+      downloadEl.style.display = "none";
+      statusEl.textContent = "جارٍ إرسال الطلب...";
+
       try {
-        const res = await fetch(API_ENDPOINT, {
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt })
         });
         const data = await res.json();
-        const url = data.video_url || data.url;
-        if (!url) throw new Error(data.error || "لم يرجع رابط فيديو.");
-        video.src = url;
-        video.style.display = "block";
-        status.textContent = "تم التوليد بنجاح.";
-      } catch (e) {
-        status.textContent = "خطأ: " + e.message;
+        if (!res.ok) throw new Error(data.error || `خطأ من الخادم (${res.status})`);
+
+        let videoUrl = data.video_url || data.url || data.output_url;
+        if (!videoUrl && data.job_id) {
+          statusEl.textContent = "تم استلام المهمة، جارٍ متابعة التوليد...";
+          videoUrl = await pollJob(endpoint, data.job_id);
+        }
+        if (!videoUrl) throw new Error("لم يرجع الخادم رابط فيديو.");
+
+        videoEl.src = videoUrl;
+        videoEl.style.display = "block";
+        downloadEl.href = videoUrl;
+        downloadEl.style.display = "block";
+        statusEl.textContent = "تم إنشاء الفيديو بنجاح.";
+      } catch (err) {
+        statusEl.textContent = "خطأ: " + err.message;
+      } finally {
+        btnEl.disabled = false;
       }
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+      });
     }
   </script>
 </body>
